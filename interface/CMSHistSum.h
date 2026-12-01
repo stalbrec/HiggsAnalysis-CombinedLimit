@@ -162,6 +162,25 @@ public:
   /// Barlow-Beeston-lite bin types per bin and process (read-only, HS3 export).
   std::vector<std::vector<unsigned>> const &binTypes() const { return bintypes_; }
   RooArgList const &binParList() const { return binpars_; }
+  /// For the HS3 import of the autoMCStats term that is written as a sample with only an
+  /// unconstrained `shapefactor`. Adds scale[j] * pars[j] (in events) to the sum of the processes in
+  /// bin j, for every bin with an entry in `pars` (nullptr = no term), before the final
+  /// CropUnderflows.
+  /// Cannot be used together with setupBinPars(), nor in a bin that has parameters from
+  /// setImportedBinPars(). Has to be called before the first evaluation.
+  void setAdditiveBinPars(std::vector<RooAbsReal *> const &pars, std::vector<double> const &scale,
+                          std::string const &sampleName, std::string const &modifierName);
+  /// For the HS3 import of the per-process autoMCStats bin parameters (bin types 2 and 3; 4 = none).
+  /// `types` has the format of binTypes(), with {0} for a bin without such parameters. `pars` are in
+  /// the order of binParList(): by bin, then by process.
+  /// Has to be called before the first evaluation.
+  void setImportedBinPars(std::vector<std::vector<unsigned>> const &types, RooArgList const &pars);
+  /// Bin j's parameter from setAdditiveBinPars(), or nullptr; empty if none were set.
+  std::vector<RooAbsReal const *> additiveBinPars() const;
+  /// Bin j's scale (in events) from setAdditiveBinPars().
+  std::vector<double> additiveBinScale() const;
+  std::string const &additiveSampleName() const { return addsample_; }
+  std::string const &additiveModifierName() const { return addmodifier_; }
 
   /// Per-bin MC stat errors for a process
   FastTemplate binErrors(unsigned iproc, bool density=true) const
@@ -232,6 +251,13 @@ protected:
   RooListProxy external_morphs_;
   std::vector<int> external_morph_indices_;
 
+  // setAdditiveBinPars(): addpars_[k] acts on bin addbins_[k] with density scale addscale_[k]
+  RooListProxy addpars_;
+  std::vector<int> addbins_;
+  std::vector<double> addscale_;
+  std::string addsample_;
+  std::string addmodifier_;
+
   inline int& morphField(int const& ip, int const& iv) {
     return vmorph_fields_[ip * n_morphs_ + iv];
   }
@@ -243,7 +269,7 @@ protected:
 
 
  private:
-  ClassDefOverride(CMSHistSum,2)
+  ClassDefOverride(CMSHistSum,3)
 };
 
 #endif

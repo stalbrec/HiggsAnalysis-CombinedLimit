@@ -351,6 +351,12 @@ public:
   FastHisto const &inputNominal() const { return _inputNominal; }
   std::vector<std::pair<FastHisto, FastHisto>> const &inputMorphs() const { return _inputMorphs; }
 
+  /// For the HS3 importer. Rebuilds the nominal and the morphs from the input templates without
+  /// normalizing them first. The inputs all have to sum to the same S.
+  /// setActiveBins() leaves a pdf in this state when it raises negative bins of the nominal to 1e-9:
+  /// the sum is then S > 1. The value of the pdf is normalized in syncTotal() in both cases.
+  void keepInputScale();
+
   friend class FastVerticalInterpHistPdf2V;
 protected:
   RooRealProxy   _x;

@@ -952,6 +952,17 @@ void FastVerticalInterpHistPdf2::setActiveBins(unsigned int bins) {
   //printf("Setting the number of active bins to be %d/%d for %s\n", bins, _cacheNominal.fullsize(), GetName());
 }
 
+void FastVerticalInterpHistPdf2::keepInputScale() {
+  assert(_smoothAlgo >= 0 && _inputNominal.size() > 0 && _inputMorphs.size() == _morphs.size());
+  _cacheNominal = _inputNominal;
+  for (unsigned i = 0; i < _morphs.size(); ++i) {
+    FastHisto hi = _inputMorphs[i].first, lo = _inputMorphs[i].second;
+    initMorph(_morphs[i], _cacheNominal, lo, hi);
+  }
+  _cache = _cacheNominal;
+  _sentry.setValueDirty();
+}
+
 void FastVerticalInterpHistPdf2::initNominal(TObject *templ) {
     TH1 *hist = dynamic_cast<TH1*>(templ);
     if (hist) {
