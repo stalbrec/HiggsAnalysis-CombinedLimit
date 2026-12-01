@@ -146,4 +146,31 @@ void ProcessNormalization::dump() const {
     }
     std::cout << std::endl;
 }
+
+std::vector<std::tuple<std::string,double,double>> ProcessNormalization::sigmaVariationsAll() const
+{
+    std::vector<std::tuple<std::string,double,double>> out;
+    out.reserve(thetaList_.size() + asymmThetaList_.size());
+
+    // Symmetric list: thetaList_[i] corresponds to logKappa_[i]
+    for (std::size_t i = 0; i < logKappa_.size(); ++i) {
+        const double lk = logKappa_[i];
+        const double up = std::exp(lk);
+        const double down = std::exp(-lk);
+        const char *tname = thetaList_.at(i)->GetName();
+        out.emplace_back(std::string(tname), down, up);
+    }
+
+    // Asymmetric list: asymmThetaList_[i] corresponds to logAsymmKappa_[i]
+    for (std::size_t i = 0; i < logAsymmKappa_.size(); ++i) {
+        const auto &p = logAsymmKappa_[i];
+        const double down = std::exp(p.first);
+        const double up   = std::exp(p.second);
+        const char *tname = asymmThetaList_.at(i)->GetName();
+        out.emplace_back(std::string(tname), down, up);
+    }
+
+    return out;
+}
+
 ClassImp(ProcessNormalization)

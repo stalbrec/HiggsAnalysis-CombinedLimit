@@ -46,6 +46,13 @@ public:
 
   RooArgList * setupBinPars(double poissonThreshold);
 
+  /// True if setupBinPars created Barlow-Beeston-lite parameters (autoMCStats threshold >= 0)
+  bool hasBinPars() const { return binpars_.getSize() > 0; }
+  /// Barlow-Beeston-lite bin types per bin and process, as set up by setupBinPars() (read-only, HS3 export).
+  std::vector<std::vector<unsigned>> const &binTypes() const { return bintypes_; }
+  /// The bin parameters, in the order setupBinPars() created them (bin-major, then process).
+  RooArgList const &binParList() const { return binpars_; }
+
   std::unique_ptr<RooArgSet> getSentryArgs() const;
 
   void printMultiline(std::ostream& os, Int_t contents, Bool_t verbose,

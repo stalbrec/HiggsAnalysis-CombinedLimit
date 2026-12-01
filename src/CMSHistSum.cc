@@ -2,6 +2,7 @@
 #include "../interface/CMSHistFuncWrapper.h"
 #include "../interface/CMSHistSumWrapper.h"
 #include "../interface/CombineMathFuncs.h"
+#include <cmath>
 #include <stdexcept>
 #include <vector>
 #include <ostream>
@@ -119,6 +120,10 @@ CMSHistSum::CMSHistSum(const char* name,
 #endif
   }
 
+  // Keep the input templates for the HS3 export: computing them back from sum and diff (below) is
+  // not exact. They are not written to file, so an object read from a file has only sum and diff.
+  inputStorage_ = storage_;
+
   // Next populate the storage_ index positions for fast lookup later
   process_fields_ = std::vector<int>(n_procs_, 0);
   vmorph_fields_ = std::vector<int>(n_procs_ * n_morphs_, -1);
@@ -181,6 +186,7 @@ CMSHistSum::CMSHistSum(
       n_procs_(other.n_procs_),
       n_morphs_(other.n_morphs_),
       storage_(other.storage_),
+      inputStorage_(other.inputStorage_),
       process_fields_(other.process_fields_),
       vmorph_fields_(other.vmorph_fields_),
       binerrors_(other.binerrors_),
@@ -759,6 +765,30 @@ std::map<std::string, Double_t> CMSHistSum::getProcessNorms() const {
     }
   }
   return vals_;
+}
+
+FastTemplate CMSHistSum::morphTemplate(unsigned iproc, unsigned imorph, bool up, bool density) const {
+  const int field = morphCode(iproc, imorph) + (up ? 1 : 0);
+  FastTemplate retval(nominalTemplate(iproc));
+  if (!inputStorage_.empty()) {
+    retval = inputStorage_.at(field);
+  } else {
+    // storage_[code + 0] = hi' + lo' (sum), storage_[code + 1] = hi' - lo' (diff)
+    FastTemplate const &sum = storage_.at(morphCode(iproc, imorph) + 0);
+    FastTemplate const &diff = storage_.at(morphCode(iproc, imorph) + 1);
+    const double x = up ? 0.5 : -0.5, y = up ? 1.0 : -1.0;
+    if (vtype_.at(iproc) == CMSHistFunc::VerticalSetting::LogQuadLinear) {
+      for (size_t i = 0; i < nBins(); ++i) retval[i] *= std::exp(x * (diff[i] + y * sum[i]));
+    } else {
+      retval.Meld(diff, sum, x, y);
+    }
+  }
+  if(!density){
+    for(size_t i=0; i<nBins(); ++i){
+      retval[i] *= binWidth(i);
+    }
+  }
+  return retval;
 }
 
 void CMSHistSum::printMultiline(std::ostream& os, Int_t contents, Bool_t verbose,

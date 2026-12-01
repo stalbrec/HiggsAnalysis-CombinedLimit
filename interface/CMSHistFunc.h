@@ -98,6 +98,8 @@ class CMSHistFunc : public RooAbsReal {
 
   void setShape(unsigned hindex, unsigned hpoint, unsigned vindex,
                 unsigned vpoint, TH1 const& hist);
+  void setShape(unsigned hindex, unsigned hpoint, unsigned vindex,
+                unsigned vpoint, const FastHisto& hist);
 
   Double_t evaluate() const override;
 
@@ -140,6 +142,13 @@ class CMSHistFunc : public RooAbsReal {
 
   inline FastTemplate const& errors() const { return binerrors_; }
   inline FastHisto const& cache() const { return rebin_ ? rebin_cache_ : cache_; }
+
+  //! The parameters of the vertical (shape) morphs, one per systematic, in the order that setShape()
+  //! and getIdx() use. The HS3 export sets them to 0 and +-1 and reads the shape at these points.
+  inline RooArgList const& vmorphs() const { return vmorphs_; }
+  //! The parameters of the horizontal (mass point) morphs. The HS3 export declines if there are any.
+  //! Ordinary `shape` lines of a datacard do not create them.
+  inline RooArgList const& hmorphs() const { return hmorphs_; }
 
   CMSHistFuncWrapper const* wrapper() const;
 
