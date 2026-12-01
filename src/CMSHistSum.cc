@@ -2,8 +2,6 @@
 #include "../interface/CMSHistFuncWrapper.h"
 #include "../interface/CMSHistSumWrapper.h"
 #include "../interface/CombineMathFuncs.h"
-#include "../interface/ProcessNormalization.h"
-#include "../interface/AsymPow.h"
 #include <stdexcept>
 #include <vector>
 #include <ostream>
