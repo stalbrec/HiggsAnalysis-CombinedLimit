@@ -173,13 +173,7 @@ std::vector<std::tuple<std::string,double,double>> ProcessNormalization::sigmaVa
     return out;
 }
 
-
-
-
-
-
 ClassImp(ProcessNormalization)
-
 
 #include <RooFitHS3/RooJSONFactoryWSTool.h>
 #include <RooFitHS3/JSONIO.h>
