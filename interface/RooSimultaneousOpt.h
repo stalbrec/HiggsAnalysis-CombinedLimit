@@ -6,6 +6,10 @@
 #include "RooSimultaneous.h"
 #include "RooListProxy.h"
 
+#include <string>
+
+class RooWorkspace;
+
 class RooSimultaneousOpt : public RooSimultaneous {
 public:
 	RooSimultaneousOpt(){};
@@ -49,6 +53,17 @@ public:
   void addExtraConstraint(const RooAbsPdf &pdf) ;
   void addExtraConstraints(const RooAbsCollection &pdfs) ;
   void addChannelMasks(const RooArgList &args);
+
+  // HS3 and channel masks: the model is exported without the masks applied. The masks are written
+  // as constant parameters, and which channel has which mask is written to
+  // misc.CMS.channel_masks = {"<channel label>": "<mask name>"}.
+  // exportJSON: RooJSONFactoryWSTool::exportJSON plus that entry. The entry is taken from every
+  // RooSimultaneousOpt with masks in ws; false if they do not agree.
+  // importChannelMasksJSON: reads the entry from an HS3 file and sets the masks from the objects
+  // with these names in ws. True if there is no entry (no masks), false if the entry does not fit
+  // the model.
+  static bool exportJSON(RooWorkspace &ws, const std::string &fileName);
+  bool importChannelMasksJSON(const std::string &fileName, RooWorkspace &ws);
 private:
   ClassDefOverride(RooSimultaneousOpt,3) // Variant of RooSimultaneous that can put together binned and unbinned stuff 
 

@@ -67,6 +67,8 @@
 #include "../interface/RooMultiPdfCombine.h"
 #include "../interface/CMSHistFunc.h"
 #include "../interface/CMSHistSum.h"
+#include "../interface/CombineHS3Config.h"
+#include "../interface/CombineHS3Input.h"
 
 #include "../interface/CombineLogger.h"
 
@@ -339,10 +341,10 @@ void Combine::run(TString hlfFile, const std::string &dataset, double &limit, do
       unlink(tmpFile); // this is to be deleted, since we'll use tmpFile+".root"
   }
 
-  bool isTextDatacard = false, isBinary = hlfFile.EndsWith(".root");
+  bool isTextDatacard = false, isBinary = hlfFile.EndsWith(".root"), isJSON = hlfFile.EndsWith(".json");
   TString fileToLoad = ((hlfFile[0] == '/' || hlfFile.Contains("://")) ? hlfFile : pwd+"/"+hlfFile);
   if (!(fileToLoad.Contains("://") && isBinary) && !boost::filesystem::exists(fileToLoad.Data())) throw std::invalid_argument(("File "+fileToLoad+" does not exist").Data());
-  if (hlfFile.EndsWith(".hlf") || isBinary) {
+  if (hlfFile.EndsWith(".hlf") || isBinary || isJSON) {
     // nothing to do
   } else {
     TString txtFile = fileToLoad.Data();
@@ -379,7 +381,13 @@ void Combine::run(TString hlfFile, const std::string &dataset, double &limit, do
   // Load the model, but going in a temporary directory to avoid polluting the current one with garbage from 'cexpr'
   RooWorkspace *w = 0; RooStats::ModelConfig *mc = 0, *mc_bonly = 0;
 
-  if (isBinary) {
+  if (isJSON) {
+#ifdef COMBINE_HAS_HS3
+    w = CombineHS3::importWorkspace(fileToLoad.Data());
+#else
+    throw std::runtime_error("HS3 JSON input needs a build with ROOT >= 6.40");
+#endif
+  } else if (isBinary) {
     TFile *fIn = TFile::Open(fileToLoad); 
     if (!fIn) throw std::runtime_error(("Could not open file "+fileToLoad).Data());
     garbageCollect.tfile = fIn; // request that we close this file when done
@@ -394,6 +402,8 @@ void Combine::run(TString hlfFile, const std::string &dataset, double &limit, do
         std::cerr << "Could not find workspace '" << workspaceName_ << "' in file " << fileToLoad << std::endl; fIn->ls(); 
         throw std::invalid_argument("Missing Workspace"); 
     }
+  }
+  if (isBinary || isJSON) {
 
 
     if (verbose > 3) { std::cout << "Input workspace '" << workspaceName_ << "': \n"; w->Print("V"); }
@@ -422,7 +432,11 @@ void Combine::run(TString hlfFile, const std::string &dataset, double &limit, do
           mc->SetPdf(*pdf);
       }
       if (optSimPdf_) {
-          RooSimultaneousOpt *optpdf = new RooSimultaneousOpt(*pdf, TString(mc->GetPdf()->GetName())+"_opt");
+          RooSimultaneousOpt *optpdf = nullptr;
+#ifdef COMBINE_HAS_HS3
+          if (isJSON) optpdf = CombineHS3::makeSimultaneousOpt(*w, *mc, *pdf, fileToLoad.Data(), verbose);
+#endif
+          if (!optpdf) optpdf = new RooSimultaneousOpt(*pdf, TString(mc->GetPdf()->GetName())+"_opt");
           w->import(*optpdf);
           mc->SetPdf(*optpdf);
       }
