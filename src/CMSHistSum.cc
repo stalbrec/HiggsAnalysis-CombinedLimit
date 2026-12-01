@@ -196,7 +196,8 @@ CMSHistSum::CMSHistSum(
       external_morphs_("external_morphs", this, other.external_morphs_),
       external_morph_indices_(other.external_morph_indices_)
 {
-      initialize();
+  // No initialize() here. During a RooWorkspace import, the copy in the workspace can still point to
+  // servers that were not redirected yet. updateCache() initializes on first use instead.
 }
 
 void CMSHistSum::initialize() const {
