@@ -319,6 +319,23 @@ bool tryExportHistFactory(RooJSONFactoryWSTool *tool, const RooAddPdf *sum, JSON
 
         const auto nominal = fvih->cacheNominal();
 
+        // The input templates (kept by objects built from histograms in this process) are written
+        // back only if nominal, hi and lo all sum to the same S: the constructor normalizes each of
+        // them on its own, so inputs with different sums are not what the object evaluates, and the
+        // normalized templates below are written instead.
+        auto const &inputMorphs = fvih->inputMorphs();
+        bool useInput = fvih->inputNominal().fullsize() == unsigned(nBins) &&
+                        inputMorphs.size() == fvih->coefList().size();
+        if (useInput) {
+            const double inputSum = sampleSum(fvih->inputNominal().Values().data(), nBins);
+            for (auto const &hilo : inputMorphs) {
+                for (auto const *t : {&hilo.first, &hilo.second}) {
+                    useInput = useInput && t->fullsize() == unsigned(nBins) &&
+                               std::abs(sampleSum(t->Values().data(), nBins) / inputSum - 1.) <= 1e-6;
+                }
+            }
+        }
+
         auto &dataNode = s["data"].set_map();
         double yieldScale = 1.;
         double shapeSum = 1.;
@@ -329,7 +346,7 @@ bool tryExportHistFactory(RooJSONFactoryWSTool *tool, const RooAddPdf *sum, JSON
         } else {
             // Built from histograms in this process: write the input nominal back unchanged.
             auto const &input = fvih->inputNominal();
-            auto const &contents = input.fullsize() == unsigned(nBins) ? input.Values() : nominal.Values();
+            auto const &contents = useInput ? input.Values() : nominal.Values();
             RooJSONFactoryWSTool::exportArray(nBins, contents.data(), dataNode["contents"]);
             shapeSum = sampleSum(contents.data(), nBins);
         }
@@ -373,9 +390,7 @@ bool tryExportHistFactory(RooJSONFactoryWSTool *tool, const RooAddPdf *sum, JSON
             }
             // Built from histograms in this process (e.g. by the importer below): write the input
             // templates back unchanged. Reimporting them normalizes them the same way again.
-            auto const &inputMorphs = fvih->inputMorphs();
-            const bool haveInput =
-                icoeff < inputMorphs.size() && inputMorphs[icoeff].first.fullsize() == unsigned(nBins);
+            const bool haveInput = useInput;
             for (int ib = 0; haveInput && ib<nBins; ++ib){
                 hi[ib] = inputMorphs[icoeff].first[ib];
                 lo[ib] = inputMorphs[icoeff].second[ib];

@@ -125,6 +125,12 @@ def compare(w, w2, pdf_name, thetas, points):
     return failures
 
 
+def channel_core(w2, name):
+    """The reimported RooAddPdf: a channel whose modifiers name constraints comes back as
+    RooProdPdf(<name>, [<name>_model, constraints]) (interface/CombineHS3Channel.h)."""
+    return w2.pdf(name + "_model") or w2.pdf(name)
+
+
 def modifiers_for(doc, dist_name, sample_name):
     for dist in doc.get("distributions", []):
         if dist.get("name") != dist_name:
@@ -180,11 +186,16 @@ def case_minimal_pairing():
             failures.append("paired histosys/normsys disagree on constraint: %r vs %r"
                             % (histosys[0].get("constraint"), normsys[0].get("constraint")))
 
-    coef2 = w2.pdf("chan").coefList().at(0)
-    if not isinstance(coef2, ROOT.RooProduct):
-        failures.append("reimported coefficient is %s, expected RooProduct" % coef2.ClassName())
-    elif not any(isinstance(c, ROOT.AsymPow) for c in coef2.components()):
-        failures.append("reimported RooProduct has no AsymPow factor")
+    # The yield half comes back either as a standalone AsymPow in a RooProduct or, as here (no
+    # factor modifier ahead of the normsys), as an asymmetric entry of the ProcessNormalization.
+    # The two are the same function of theta; compare() above checks the values.
+    coef2 = channel_core(w2, "chan").coefList().at(0)
+    if isinstance(coef2, ROOT.RooProduct):
+        if not any(isinstance(c, ROOT.AsymPow) for c in coef2.components()):
+            failures.append("reimported RooProduct has no AsymPow factor")
+    elif not isinstance(coef2, ROOT.ProcessNormalization):
+        failures.append("reimported coefficient is %s, expected RooProduct or ProcessNormalization"
+                        % coef2.ClassName())
     return failures
 
 
@@ -244,7 +255,7 @@ def case_shared_theta_no_interference():
         failures.append("shape-only theta on procA produced %r, expected ['histosys']"
                         % shape_only_mods)
 
-    coefs2 = w2.pdf("chan").coefList()
+    coefs2 = channel_core(w2, "chan").coefList()
     by_name = {coefs2.at(i).GetName(): coefs2.at(i) for i in range(coefs2.getSize())}
     b = [v for k, v in by_name.items() if k.endswith("procB")]
     if not b:
