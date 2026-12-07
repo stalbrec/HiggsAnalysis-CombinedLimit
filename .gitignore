@@ -7,5 +7,3 @@ site
 # pixi environments
 .pixi
 *.egg-info
-data/
-**/.DS_Store
