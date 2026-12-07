@@ -917,5 +917,3 @@ void CMSHistSum::injectExternalMorph(int idx, CMSExternalMorph& morph) {
 }
 
 #undef HFVERBOSE
-
-ClassImp(CMSHistSum)
