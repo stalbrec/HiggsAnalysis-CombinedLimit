@@ -7,6 +7,7 @@ actually evaluates, including the isJSON extraConstraints-reattachment
 heuristic, so it's a faithful comparison of the two model's actual likelihoods
 at an identical, fully-frozen parameter point.
 """
+
 import argparse
 import sys
 
@@ -139,15 +140,11 @@ def main():
     print(f"Applied snapshot to .root workspace: {applied_root} vars set, {len(missing_root)} missing")
     print(f"Applied snapshot to .json workspace: {applied_json} vars set, {len(missing_json)} missing")
 
-    print(f"root: nuisance params = {mc_root.GetNuisanceParameters().getSize()}, "
-          f"global obs = {mc_root.GetGlobalObservables().getSize()}")
-    print(f"json: nuisance params = {mc_json.GetNuisanceParameters().getSize()}, "
-          f"global obs = {mc_json.GetGlobalObservables().getSize()}")
+    print(f"root: nuisance params = {mc_root.GetNuisanceParameters().getSize()}, " f"global obs = {mc_root.GetGlobalObservables().getSize()}")
+    print(f"json: nuisance params = {mc_json.GetNuisanceParameters().getSize()}, " f"global obs = {mc_json.GetGlobalObservables().getSize()}")
 
-    nll_root = ROOT.CombineUtils.combineCreateNLL(
-        pdf_root, data_root, mc_root.GetNuisanceParameters(), False, False)
-    nll_json = ROOT.CombineUtils.combineCreateNLL(
-        pdf_json, data_json, mc_json.GetNuisanceParameters(), False, False)
+    nll_root = ROOT.CombineUtils.combineCreateNLL(pdf_root, data_root, mc_root.GetNuisanceParameters(), False, False)
+    nll_json = ROOT.CombineUtils.combineCreateNLL(pdf_json, data_json, mc_json.GetNuisanceParameters(), False, False)
 
     val_root = nll_root.getVal()
     val_json = nll_json.getVal()

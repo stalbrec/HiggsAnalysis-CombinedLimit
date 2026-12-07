@@ -576,10 +576,10 @@ class ShapeBuilder(ModelBuilder):
             self.out.binVars = ROOT.RooArgSet()
             self.out.maxbins = max([shapeBins[k] for k in shapeBins.keys()])
             for b in shapeBins:
-                th1x = "CMS_TH1obs_"+str(b)
+                th1x = "CMS_TH1obs_" + str(b)
                 if self.options.optimizeTemplateBins:
                     if self.options.verbose > 1:
-                        stderr.write("Will use binning variable "+th1x+" with %d bins\n" % shapeBins[b])
+                        stderr.write("Will use binning variable " + th1x + " with %d bins\n" % shapeBins[b])
                     self.doVar(th1x + "[0,%d]" % shapeBins[b])
                     self.out.var(th1x).setBins(shapeBins[b])
                     self.out.binVars.add(self.out.var(th1x))

@@ -13,6 +13,7 @@ below exercise the pairing, the two "half" cases that must keep working, and the
 Run inside the dev container after sourcing scripts/env.sh:
     python3 test/verify_shape_systematics_json.py
 """
+
 import json
 import sys
 import tempfile
@@ -120,8 +121,7 @@ def compare(w, w2, pdf_name, thetas, points):
             x2.setVal(xv)
             v1, v2 = p1.getVal(obs1), p2.getVal(obs2)
             if abs(v1 - v2) > TOL * max(1.0, abs(v1)):
-                failures.append(
-                    "bin %d at %s: %r vs %r" % (ib, dict(zip(thetas, point)), v1, v2))
+                failures.append("bin %d at %s: %r vs %r" % (ib, dict(zip(thetas, point)), v1, v2))
     return failures
 
 
@@ -162,8 +162,7 @@ def case_minimal_pairing():
 
     pdf = make_shape_pdf("procA", x, nom, [(theta, hi, lo)])
     rate = ROOT.RooRealVar("n_exp_procA", "n_exp_procA", nom.Integral())
-    ap = asym_pow("systeff_procA_shape_syst", theta,
-                  lo.Integral() / nom.Integral(), hi.Integral() / nom.Integral())
+    ap = asym_pow("systeff_procA_shape_syst", theta, lo.Integral() / nom.Integral(), hi.Integral() / nom.Integral())
     coef = ROOT.RooProduct("n_exp_final_procA", "n_exp_final_procA", ROOT.RooArgList(rate, ap))
     add = ROOT.RooAddPdf("chan", "chan", ROOT.RooArgList(pdf), ROOT.RooArgList(coef))
     _keepalive.extend([x, rate, coef, add])
@@ -176,15 +175,12 @@ def case_minimal_pairing():
     histosys = [m for m in mods if m["type"] == "histosys" and m["parameter"] == "shape_syst"]
     normsys = [m for m in mods if m["type"] == "normsys" and m["parameter"] == "shape_syst"]
     if len(histosys) != 1 or len(normsys) != 1:
-        failures.append("expected exactly one histosys and one normsys for the shape theta, got "
-                        "%d and %d" % (len(histosys), len(normsys)))
+        failures.append("expected exactly one histosys and one normsys for the shape theta, got " "%d and %d" % (len(histosys), len(normsys)))
     else:
         if histosys[0].get("constraint") != "shape_syst_Pdf":
-            failures.append("histosys constraint is %r, expected 'shape_syst_Pdf'"
-                            % histosys[0].get("constraint"))
+            failures.append("histosys constraint is %r, expected 'shape_syst_Pdf'" % histosys[0].get("constraint"))
         if histosys[0].get("constraint") != normsys[0].get("constraint"):
-            failures.append("paired histosys/normsys disagree on constraint: %r vs %r"
-                            % (histosys[0].get("constraint"), normsys[0].get("constraint")))
+            failures.append("paired histosys/normsys disagree on constraint: %r vs %r" % (histosys[0].get("constraint"), normsys[0].get("constraint")))
 
     # The yield half comes back either as a standalone AsymPow in a RooProduct or, as here (no
     # factor modifier ahead of the normsys), as an asymmetric entry of the ProcessNormalization.
@@ -194,8 +190,7 @@ def case_minimal_pairing():
         if not any(isinstance(c, ROOT.AsymPow) for c in coef2.components()):
             failures.append("reimported RooProduct has no AsymPow factor")
     elif not isinstance(coef2, ROOT.ProcessNormalization):
-        failures.append("reimported coefficient is %s, expected RooProduct or ProcessNormalization"
-                        % coef2.ClassName())
+        failures.append("reimported coefficient is %s, expected RooProduct or ProcessNormalization" % coef2.ClassName())
     return failures
 
 
@@ -223,8 +218,7 @@ def case_shared_theta_no_interference():
 
     pdf_a = make_shape_pdf("procA", x, nom_a, [(shared, hi_a, lo_a), (shape_only, hi_b, lo_b)])
     rate_a = ROOT.RooRealVar("n_exp_procA", "n_exp_procA", nom_a.Integral())
-    ap = asym_pow("systeff_procA_shared", shared,
-                  lo_a.Integral() / nom_a.Integral(), hi_a.Integral() / nom_a.Integral())
+    ap = asym_pow("systeff_procA_shared", shared, lo_a.Integral() / nom_a.Integral(), hi_a.Integral() / nom_a.Integral())
     coef_a = ROOT.RooProduct("n_exp_final_procA", "n_exp_final_procA", ROOT.RooArgList(rate_a, ap))
 
     nom_b = th1("nomB", [40.0, 30.0, 20.0, 10.0])
@@ -232,15 +226,13 @@ def case_shared_theta_no_interference():
     coef_b = ROOT.ProcessNormalization("n_exp_procB", "n_exp_procB", nom_b.Integral())
     coef_b.addAsymmLogNormal(0.92, 1.11, shared)
 
-    add = ROOT.RooAddPdf("chan", "chan", ROOT.RooArgList(pdf_a, pdf_b),
-                         ROOT.RooArgList(coef_a, coef_b))
+    add = ROOT.RooAddPdf("chan", "chan", ROOT.RooArgList(pdf_a, pdf_b), ROOT.RooArgList(coef_a, coef_b))
     _keepalive.extend([x, rate_a, coef_a, coef_b, add])
     getattr(w, "import")(add, ROOT.RooFit.RecycleConflictNodes())
 
     w2, doc = roundtrip(w)
     thetas = ["shared_syst", "shape_only_syst"]
-    points = [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (1.0, -1.0),
-              (-1.5, 2.0)]
+    points = [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (1.0, -1.0), (-1.5, 2.0)]
     failures = compare(w, w2, "chan", thetas, points)
 
     mods_b = modifiers_for(doc, "chan", "procB")
@@ -252,8 +244,7 @@ def case_shared_theta_no_interference():
     mods_a = modifiers_for(doc, "chan", "procA")
     shape_only_mods = [m["type"] for m in mods_a if m["parameter"] == "shape_only_syst"]
     if shape_only_mods != ["histosys"]:
-        failures.append("shape-only theta on procA produced %r, expected ['histosys']"
-                        % shape_only_mods)
+        failures.append("shape-only theta on procA produced %r, expected ['histosys']" % shape_only_mods)
 
     coefs2 = channel_core(w2, "chan").coefList()
     by_name = {coefs2.at(i).GetName(): coefs2.at(i) for i in range(coefs2.getSize())}
@@ -261,8 +252,7 @@ def case_shared_theta_no_interference():
     if not b:
         failures.append("procB coefficient missing after reimport")
     elif not isinstance(b[0], ROOT.ProcessNormalization):
-        failures.append("procB coefficient is %s, expected a bare ProcessNormalization"
-                        % b[0].ClassName())
+        failures.append("procB coefficient is %s, expected a bare ProcessNormalization" % b[0].ClassName())
     return failures
 
 
@@ -326,16 +316,14 @@ def case_theta_with_shape_and_lnn():
     pdf = make_shape_pdf("procA", x, nom, [(theta, hi, lo)])
     pn = ROOT.ProcessNormalization("n_exp_procA", "n_exp_procA", nom.Integral())
     pn.addAsymmLogNormal(0.95, 1.07, theta)  # the lnN half
-    ap = asym_pow("systeff_procA_both", theta,
-                  lo.Integral() / nom.Integral(), hi.Integral() / nom.Integral())
+    ap = asym_pow("systeff_procA_both", theta, lo.Integral() / nom.Integral(), hi.Integral() / nom.Integral())
     coef = ROOT.RooProduct("n_exp_final_procA", "n_exp_final_procA", ROOT.RooArgList(pn, ap))
     add = ROOT.RooAddPdf("chan", "chan", ROOT.RooArgList(pdf), ROOT.RooArgList(coef))
     _keepalive.extend([x, pn, coef, add])
     getattr(w, "import")(add, ROOT.RooFit.RecycleConflictNodes())
 
     w2, doc = roundtrip(w)
-    failures = compare(w, w2, "chan", ["both_syst"],
-                       [(0.0,), (1.0,), (-1.0,), (2.0,), (-2.0,), (0.4,)])
+    failures = compare(w, w2, "chan", ["both_syst"], [(0.0,), (1.0,), (-1.0,), (2.0,), (-2.0,), (0.4,)])
 
     mods = modifiers_for(doc, "chan", "procA")
     n_normsys = len([m for m in mods if m["type"] == "normsys" and m["parameter"] == "both_syst"])
