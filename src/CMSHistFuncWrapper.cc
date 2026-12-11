@@ -108,4 +108,68 @@ Double_t CMSHistFuncWrapper::analyticalIntegral(Int_t code,
   return 0;
 }
 
+#include "../interface/CombineHS3Config.h"
+#ifdef COMBINE_HAS_HS3
+#include "RooFitHS3/RooJSONFactoryWSTool.h"
+#include "RooFitHS3/JSONIO.h"
+#include "static_execute.h"
+
+namespace {
+using RooFit::Detail::JSONNode;
+
+// CMSHistFuncWrapper is only used for plots (see --no-wrappers): it gives the shape of one process
+// with the autoMCStats correction of the CMSHistErrorPropagator applied. The likelihood does not
+// depend on it. text2workspace still imports one per process into the workspace, so ROOT tries
+// to export every one of them.
+//
+// The exporter cannot simply decline. RooJSONFactoryWSTool::exportObject creates the
+// {"name": ...} node before it looks for an exporter, and that node stays if the exporter returns
+// false. So the wrapper is written as a plain histogram with its values at the time of the export,
+// with ROOT's "step" type (as ROOT's RooHistFunc exporter does). It is read back as a RooHistFunc.
+//
+// The histogram is fixed: it does not follow the parameters any more. Writing the real dependence
+// would repeat what the histfactory_dist of the channel already contains.
+class CMSHistFuncWrapperStreamer : public RooFit::JSONIO::Exporter {
+public:
+   // The servers (the CMSHistFunc, the CMSHistErrorPropagator, the observable) are not exported
+   // with the wrapper. The histogram does not refer to them, and the first two have no exporter of
+   // their own, so ROOT would fail on them.
+   bool autoExportDependants() const override { return false; }
+   std::string const &key() const override
+   {
+      static const std::string keystring = "step";
+      return keystring;
+   }
+   bool exportObject(RooJSONFactoryWSTool *tool, const RooAbsArg *p, JSONNode &elem) const override
+   {
+     auto const *wrapper = dynamic_cast<const CMSHistFuncWrapper *>(p);
+     if (!wrapper) return false;
+
+     wrapper->updateCache();
+     auto const &c = wrapper->cache();
+
+     // exportHisto() takes the number of bins from the observable, not from the array. The observable
+     // can have another binning than this wrapper, so a temporary copy with the right number of bins
+     // is used. The model observable is not changed.
+     auto const *xOrig = dynamic_cast<RooRealVar const *>(&wrapper->getXVar());
+     if (!xOrig) return false;
+     RooRealVar xTmp(xOrig->GetName(), xOrig->GetTitle(), xOrig->getMin(), xOrig->getMax());
+     xTmp.setBins(static_cast<int>(c.fullsize()));
+     RooArgSet obs(xTmp);
+     tool->exportHisto(obs, c.fullsize(), c.Values().data(), elem["data"].set_map());
+     // When read back, the RooHistFunc depends on the real observable. It is exported here as well,
+     // so that a second export gives the same JSON.
+     tool->queueExport(*xOrig);
+     elem["type"] << key();
+     return true;
+   }
+};
+
+STATIC_EXECUTE([]() {
+  using namespace RooFit::JSONIO;
+  registerExporter<CMSHistFuncWrapperStreamer>(CMSHistFuncWrapper::Class(), false);
+});
+}  // namespace
+
 #undef HFVERBOSE
+#endif // COMBINE_HAS_HS3
