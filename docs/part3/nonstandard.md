@@ -1128,3 +1128,33 @@ To calculate the look-elsewhere effect for a single parameter (in this case the 
 
 You can find more tutorials on the LEE [here](https://indico.cern.ch/event/456547/contributions/1126036/attachments/1188691/1724680/20151117_comb_tutorial_Lee.pdf)
 
+
+## HS3 JSON workspaces
+
+<span style="font-variant:small-caps;">Combine</span> can write a workspace to a JSON file that follows the [HEP Statistics Serialization Standard (HS3)](https://hep-statistics-serialization-standard.github.io/), and can run on such a file in place of the `.root` workspace. The JSON file describes the model with the generic HS3 building blocks (for template-based channels a `histfactory_dist` with `normfactor`, `normsys`, `histosys` and `staterror` modifiers), so it can also be read by other tools that implement the standard. This is built on the HS3 support of RooFit (`RooJSONFactoryWSTool`) and is available when <span style="font-variant:small-caps;">Combine</span> is built with ROOT 6.40 or newer.
+
+To export a workspace made by `text2workspace.py`:
+
+```python
+import ROOT
+
+ROOT.gSystem.Load("libHiggsAnalysisCombinedLimit")
+
+f = ROOT.TFile.Open("workspace.root")
+w = f.Get("w")
+ROOT.RooSimultaneousOpt.exportJSON(w, "workspace.json")
+```
+
+The JSON file is then used like the `.root` file, with the same options:
+
+```sh
+combine workspace.json -M MultiDimFit -m 125 --algo singles
+```
+
+When reading a `.json` file, <span style="font-variant:small-caps;">Combine</span> rebuilds its own optimized likelihood from the generic description, with the constraint terms in the same order as `text2workspace.py` would produce. [Channel masks](#channel-masking) created with `--channel-masks` are kept in the JSON file.
+
+The export covers template-based (`TH1`) shape and counting datacards, including `lnN` and `shape` uncertainties, `rateParam`s and [`autoMCStats`](../part2/bin-wise-stats.md). Current limitations:
+
+- `RooMultiPdf` (discrete profiling) is not supported.
+- A shape or normalization uncertainty whose parameter enters through a scaled expression (for example a `RooProduct` of the nuisance parameter and a constant) is not supported; the export stops with an error.
+- The fit result from a JSON file agrees with the `.root` workspace at the level of the likelihood value. The best-fit point can differ within the minimizer tolerance, because parameters and channels are not visited in the same order.
