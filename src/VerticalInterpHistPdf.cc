@@ -952,10 +952,22 @@ void FastVerticalInterpHistPdf2::setActiveBins(unsigned int bins) {
   //printf("Setting the number of active bins to be %d/%d for %s\n", bins, _cacheNominal.fullsize(), GetName());
 }
 
+void FastVerticalInterpHistPdf2::keepInputScale() {
+  assert(_smoothAlgo >= 0 && _inputNominal.size() > 0 && _inputMorphs.size() == _morphs.size());
+  _cacheNominal = _inputNominal;
+  for (unsigned i = 0; i < _morphs.size(); ++i) {
+    FastHisto hi = _inputMorphs[i].first, lo = _inputMorphs[i].second;
+    initMorph(_morphs[i], _cacheNominal, lo, hi);
+  }
+  _cache = _cacheNominal;
+  _sentry.setValueDirty();
+}
+
 void FastVerticalInterpHistPdf2::initNominal(TObject *templ) {
     TH1 *hist = dynamic_cast<TH1*>(templ);
     if (hist) {
         _cacheNominal = FastHisto(*hist);
+        _inputNominal = _cacheNominal;
     } else {
         RooAbsPdf *pdf = dynamic_cast<RooAbsPdf *>(templ);
         const RooRealVar &x = dynamic_cast<const RooRealVar &>(_x.arg());
@@ -1000,6 +1012,8 @@ void FastVerticalInterpHistPdf2::initComponent(int dim, TObject *thi, TObject *t
     TH1 *histLo = dynamic_cast<TH1*>(tlo);
     if (histHi && histLo) {
         hi = *histHi; lo = *histLo; 
+        if (_inputMorphs.size() < _morphs.size()) _inputMorphs.resize(_morphs.size());
+        _inputMorphs[dim] = {hi, lo};
     } else {
         RooAbsPdf *pdfHi = dynamic_cast<RooAbsPdf *>(thi);
         RooAbsPdf *pdfLo = dynamic_cast<RooAbsPdf *>(tlo);

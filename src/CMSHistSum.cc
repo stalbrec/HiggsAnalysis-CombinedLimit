@@ -2,6 +2,7 @@
 #include "../interface/CMSHistFuncWrapper.h"
 #include "../interface/CMSHistSumWrapper.h"
 #include "../interface/CombineMathFuncs.h"
+#include <cmath>
 #include <stdexcept>
 #include <vector>
 #include <ostream>
@@ -40,7 +41,8 @@ CMSHistSum::CMSHistSum(const char* name,
       initialized_(false),
       analytic_bb_(false),
       fast_mode_(0),
-      external_morphs_("external_morphs", "", this) {
+      external_morphs_("external_morphs", "", this),
+      addpars_("addpars", "", this) {
 
   n_procs_ = funcs.getSize();
   assert(n_procs_ == coeffs.getSize());
@@ -119,6 +121,10 @@ CMSHistSum::CMSHistSum(const char* name,
 #endif
   }
 
+  // Keep the input templates for the HS3 export: computing them back from sum and diff (below) is
+  // not exact. They are not written to file, so an object read from a file has only sum and diff.
+  inputStorage_ = storage_;
+
   // Next populate the storage_ index positions for fast lookup later
   process_fields_ = std::vector<int>(n_procs_, 0);
   vmorph_fields_ = std::vector<int>(n_procs_ * n_morphs_, -1);
@@ -181,6 +187,7 @@ CMSHistSum::CMSHistSum(
       n_procs_(other.n_procs_),
       n_morphs_(other.n_morphs_),
       storage_(other.storage_),
+      inputStorage_(other.inputStorage_),
       process_fields_(other.process_fields_),
       vmorph_fields_(other.vmorph_fields_),
       binerrors_(other.binerrors_),
@@ -194,9 +201,15 @@ CMSHistSum::CMSHistSum(
       initialized_(false),
       fast_mode_(0),
       external_morphs_("external_morphs", this, other.external_morphs_),
-      external_morph_indices_(other.external_morph_indices_)
+      external_morph_indices_(other.external_morph_indices_),
+      addpars_("addpars", this, other.addpars_),
+      addbins_(other.addbins_),
+      addscale_(other.addscale_),
+      addsample_(other.addsample_),
+      addmodifier_(other.addmodifier_)
 {
-      initialize();
+  // No initialize() here. During a RooWorkspace import, the copy in the workspace can still point to
+  // servers that were not redirected yet. updateCache() initializes on first use instead.
 }
 
 void CMSHistSum::initialize() const {
@@ -251,6 +264,7 @@ void CMSHistSum::initialize() const {
   sentry_.addVars(morphpars_);
   sentry_.addVars(coeffpars_);
   binsentry_.addVars(binpars_);
+  binsentry_.addVars(addpars_);
 
   for (const auto* morph : external_morphs_) {
     RooArgSet* deps = morph->getParameters({*x_});
@@ -412,6 +426,13 @@ void CMSHistSum::updateCache() const {
     #if HFVERBOSE > 0
       std::cout << "Done assigning bin shifts\n";
     #endif
+    if (addpars_.getSize()) {
+      // setAdditiveBinPars(); with bintypes_ (setImportedBinPars()) the loop above has reset cache_
+      if (bintypes_.empty())
+        for (unsigned j = 0; j < cache_.size(); ++j) cache_[j] = valsum_[j];
+      for (unsigned k = 0; k < addbins_.size(); ++k)
+        cache_[addbins_[k]] += static_cast<RooAbsReal const &>(addpars_[k]).getVal() * addscale_[k];
+    }
     cache_.CropUnderflows();
     binsentry_.reset();
   }
@@ -760,6 +781,30 @@ std::map<std::string, Double_t> CMSHistSum::getProcessNorms() const {
   return vals_;
 }
 
+FastTemplate CMSHistSum::morphTemplate(unsigned iproc, unsigned imorph, bool up, bool density) const {
+  const int field = morphCode(iproc, imorph) + (up ? 1 : 0);
+  FastTemplate retval(nominalTemplate(iproc));
+  if (!inputStorage_.empty()) {
+    retval = inputStorage_.at(field);
+  } else {
+    // storage_[code + 0] = hi' + lo' (sum), storage_[code + 1] = hi' - lo' (diff)
+    FastTemplate const &sum = storage_.at(morphCode(iproc, imorph) + 0);
+    FastTemplate const &diff = storage_.at(morphCode(iproc, imorph) + 1);
+    const double x = up ? 0.5 : -0.5, y = up ? 1.0 : -1.0;
+    if (vtype_.at(iproc) == CMSHistFunc::VerticalSetting::LogQuadLinear) {
+      for (size_t i = 0; i < nBins(); ++i) retval[i] *= std::exp(x * (diff[i] + y * sum[i]));
+    } else {
+      retval.Meld(diff, sum, x, y);
+    }
+  }
+  if(!density){
+    for(size_t i=0; i<nBins(); ++i){
+      retval[i] *= binWidth(i);
+    }
+  }
+  return retval;
+}
+
 void CMSHistSum::printMultiline(std::ostream& os, Int_t contents, Bool_t verbose,
                     TString indent) const {
   RooAbsReal::printMultiline(os, contents, verbose, indent);
@@ -818,6 +863,61 @@ void CMSHistSum::setData(RooAbsData const& data) const {
   }
 }
 
+void CMSHistSum::setAdditiveBinPars(std::vector<RooAbsReal *> const &pars, std::vector<double> const &scale,
+                                    std::string const &sampleName, std::string const &modifierName) {
+  if (addpars_.getSize())
+    throw std::runtime_error(std::string("CMSHistSum::setAdditiveBinPars: ") + GetName() +
+                             " already has additive bin parameters");
+  if (pars.size() != cache_.size() || scale.size() != cache_.size())
+    throw std::runtime_error(std::string("CMSHistSum::setAdditiveBinPars: ") + GetName() + ": bin count differs");
+  for (unsigned j = 0; j < pars.size(); ++j) {
+    if (!pars[j]) continue;
+    if (j < bintypes_.size() && bintypes_[j][0] != 0 && scale[j] != 0.) // borrowed (scale 0) is fine
+      throw std::runtime_error(std::string("CMSHistSum::setAdditiveBinPars: ") + GetName() + ": bin " +
+                               std::to_string(j) + " already has per-process bin parameters");
+    addpars_.add(*pars[j]);
+    addbins_.push_back(j);
+    addscale_.push_back(scale[j] / cache_.GetWidth(j));
+  }
+  addsample_ = sampleName;
+  addmodifier_ = modifierName;
+  initialized_ = false;
+}
+
+void CMSHistSum::setImportedBinPars(std::vector<std::vector<unsigned>> const &types, RooArgList const &pars) {
+  std::string const me = std::string("CMSHistSum::setImportedBinPars: ") + GetName();
+  if (bintypes_.size() || binpars_.getSize()) throw std::runtime_error(me + " already has bin parameters");
+  if (types.size() != cache_.size()) throw std::runtime_error(me + ": bin count differs");
+  unsigned n = 0;
+  for (auto const &t : types) {
+    if (t.empty()) throw std::runtime_error(me + ": empty bin type list");
+    if (t.size() == 1 && t[0] == 0) continue;
+    if (t.size() != static_cast<unsigned>(n_procs_)) throw std::runtime_error(me + ": process count differs");
+    for (unsigned v : t) {
+      if (v != 2 && v != 3 && v != 4) throw std::runtime_error(me + ": bin type " + std::to_string(v));
+      n += v != 4;
+    }
+  }
+  if (n != static_cast<unsigned>(pars.getSize())) throw std::runtime_error(me + ": parameter count differs");
+  bintypes_ = types;
+  binpars_.add(pars);
+  initialized_ = false;
+}
+
+std::vector<RooAbsReal const *> CMSHistSum::additiveBinPars() const {
+  std::vector<RooAbsReal const *> out;
+  if (!addpars_.getSize()) return out;
+  out.assign(cache_.size(), nullptr);
+  for (unsigned k = 0; k < addbins_.size(); ++k) out[addbins_[k]] = static_cast<RooAbsReal const *>(addpars_.at(k));
+  return out;
+}
+
+std::vector<double> CMSHistSum::additiveBinScale() const {
+  std::vector<double> out(cache_.size(), 0.);
+  for (unsigned k = 0; k < addbins_.size(); ++k) out[addbins_[k]] = addscale_[k] * cache_.GetWidth(addbins_[k]);
+  return out;
+}
+
 void CMSHistSum::EnableFastVertical() {
   enable_fast_vertical_ = true;
 }
@@ -842,4 +942,3 @@ void CMSHistSum::injectExternalMorph(int idx, CMSExternalMorph& morph) {
 }
 
 #undef HFVERBOSE
-
