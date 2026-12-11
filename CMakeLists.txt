@@ -35,6 +35,10 @@ message (STATUS "Python module installed to   : " ${CMAKE_INSTALL_PYTHONDIR})
 # make -j4
 
 find_package(ROOT REQUIRED COMPONENTS MathMore RooFitCore RooFit RooStats HistFactory)
+# HS3 JSON support: same ROOT version as COMBINE_HAS_HS3 in interface/CombineHS3Config.h
+if(NOT ROOT_VERSION VERSION_LESS 6.40)
+  find_package(ROOT REQUIRED COMPONENTS MathMore RooFitCore RooFit RooStats HistFactory RooFitHS3)
+endif()
 find_package(Eigen3 REQUIRED)
 if(USE_VDT)
   find_package(Vdt REQUIRED)
